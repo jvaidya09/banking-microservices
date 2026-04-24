@@ -1,0 +1,178 @@
+
+
+services:
+  # MongoDB for Account Service
+  mongodb-accounts:
+    image: mongo:7.0
+    container_name: mongodb-accounts
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: banking_accounts
+    volumes:
+      - mongodb_accounts_data:/data/db
+    networks:
+      - banking-network
+
+  # MongoDB for Transaction Service
+  mongodb-transactions:
+    image: mongo:7.0
+    container_name: mongodb-transactions
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: banking_transactions
+    volumes:
+      - mongodb_transactions_data:/data/db
+    networks:
+      - banking-network
+
+  # MongoDB for Notification Service
+  mongodb-notifications:
+    image: mongo:7.0
+    container_name: mongodb-notifications
+    ports:
+      - "27019:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: banking_notifications
+    volumes:
+      - mongodb_notifications_data:/data/db
+    networks:
+      - banking-network
+
+  # Kafka
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: banking-kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    depends_on:
+      - zookeeper
+    networks:
+      - banking-network
+
+  # Zookeeper for Kafka
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: banking-zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    networks:
+      - banking-network
+
+
+  # ActiveMQ
+  activemq:
+    image: apache/activemq-classic:5.18.3
+    container_name: banking-activemq
+    ports:
+      - "61616:61616"
+      - "8161:8161"
+    environment:
+      ACTIVEMQ_ADMIN_LOGIN: admin
+      ACTIVEMQ_ADMIN_PASSWORD: admin
+    volumes:
+      - activemq_data:/opt/activemq/data
+    networks:
+      - banking-network
+
+
+  # Account Service
+  account-service:
+    build:
+      context: .
+      dockerfile: account-service/Dockerfile
+    container_name: account-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongodb-accounts:27017/banking_accounts?authSource=admin
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_ACTIVEMQ_BROKER_URL: tcp://activemq:61616
+    depends_on:
+      - mongodb-accounts
+      - kafka
+      - activemq
+    networks:
+      - banking-network
+    restart: on-failure
+
+  # Transaction Service
+  transaction-service:
+    build:
+      context: .
+      dockerfile: transaction-service/Dockerfile
+    container_name: transaction-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongodb-transactions:27017/banking_transactions?authSource=admin
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_ACTIVEMQ_BROKER_URL: tcp://activemq:61616
+    depends_on:
+      - mongodb-transactions
+      - kafka
+      - activemq
+    networks:
+      - banking-network
+    restart: on-failure
+
+  # Notification Service
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: notification-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongodb-notifications:27017/banking_notifications?authSource=admin
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_ACTIVEMQ_BROKER_URL: tcp://activemq:61616
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+    depends_on:
+      - mongodb-notifications
+      - kafka
+      - activemq
+    networks:
+      - banking-network
+    restart: on-failure
+
+  # Config Server
+  config-server:
+    build:
+      context: .
+      dockerfile: config-server/Dockerfile
+    ports:
+      - "8888:8888"
+    networks:
+      - banking-network
+    restart: on-failure
+
+volumes:
+  mongodb_accounts_data:
+  mongodb_transactions_data:
+  mongodb_notifications_data:
+  activemq_data:
+
+networks:
+  banking-network:
+    driver: bridge
+

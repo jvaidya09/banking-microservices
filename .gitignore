@@ -1,0 +1,49 @@
+# Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+.flattened-pom.xml
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Java
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+*.log
+
+# Spring Boot
+.m2/
+application-*.properties
+application-*.yml
+
+# Docker
+.dockerignore
+
+# Environment
+.env
+.env.local
+
+# Build
+bin/
+build/
+
+# OS
+Thumbs.db
+.DS_Store
+
